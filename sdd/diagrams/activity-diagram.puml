@@ -1,0 +1,86 @@
+@startuml activity-diagram
+skinparam shadowing false
+skinparam ConditionEndStyle hline
+skinparam ActivityBackgroundColor #F8FAFC
+skinparam ActivityBorderColor #2563EB
+skinparam ActivityDiamondBackgroundColor #EFF6FF
+skinparam ActivityDiamondBorderColor #1D4ED8
+skinparam ArrowColor #334155
+skinparam NoteBackgroundColor #FEF9C3
+skinparam NoteBorderColor #CA8A04
+
+title Диаграмма активности: процесс выбора места и оформления брони в «GridLounge»
+
+start
+
+:Открытие экрана бронирования (BookingScreen)\nи загрузка карты 18 столов;
+note right
+  Статус карты залов и баланс бонусов
+  могут быть проверены Гостем в любой момент
+end note
+
+(B)
+
+if () then ([фильтр по зоне])
+  :Фильтрация по категории\n(Standart PC / VIP / PS5 / VR);
+else ([просмотр всей карты])
+  :Обзор полной схемы зала\nи выбор временного слота / пакета;
+endif
+
+:Клик по посадочному месту на SVG-карте;
+
+if () then ([место занято или ТО])
+  :Вывод подсказки о недоступности стола;
+  (B)
+  detach
+else ([место свободно])
+  :Отображение карточки железа (CPU/GPU/Hz)\nи расчет базовой стоимости тарифа;
+endif
+
+if () then ([продолжить оформление])
+  if () then ([списать бонусы (до 100%)])
+    :Пересчет суммы к доплате\n(1 балл = 1.00 BYN);
+  else ([без списания бонусов])
+  endif
+
+  :Отправка запроса POST /api/v1/bookings;
+  :Открытие транзакции и пессимистическая\nблокировка строки (SELECT ... FOR UPDATE);
+
+  if () then ([конфликт HTTP 409])
+    :Откат транзакции (Rollback)\nи обновление статусов карты;
+    (A)
+    detach
+  else ([слот заблокирован])
+    if () then ([онлайн-оплата (доплата > 0)])
+      :Проведение транзакции через\nПлатежный шлюз эквайринга;
+      if () then ([ошибка / таймаут > 15 мин])
+        :Аннулирование брони (CANCELLED)\nи освобождение стола;
+        stop
+      else ([оплата успешна])
+        :Присвоение статуса брони PAID;
+      endif
+    else ([оплата на месте / 100% бонусов])
+      :Присвоение статуса PENDING (на месте)\nили PAID (при 100% бонусов);
+    endif
+
+    fork
+      :Генерация 4-значного PIN-кода сессии\nи фиксация транзакции (Commit);
+    fork again
+      :Асинхронная отправка билета с PIN-кодом\nв Telegram-бот и по Email;
+    end fork
+
+    :Отображение квитанции и PIN-кода\nв Личном кабинете гостя;
+    stop
+  endif
+else ([сменить стол / отменить])
+  (A)
+  :Сброс выделения стола на карте;
+  if () then ([выбрать другой стол])
+    (B)
+    detach
+  else ([выйти из бронирования])
+    stop
+  endif
+endif
+
+@enduml

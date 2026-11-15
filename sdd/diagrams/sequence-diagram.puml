@@ -1,0 +1,83 @@
+@startuml sequence-diagram
+skinparam shadowing false
+skinparam SequenceLifeLineBorderColor #1E40AF
+skinparam SequenceLifeLineBackgroundColor #F8FAFC
+skinparam SequenceParticipantBackgroundColor #EFF6FF
+skinparam SequenceParticipantBorderColor #2563EB
+skinparam SequenceBoxBorderColor #64748B
+skinparam NoteBackgroundColor #FEF9C3
+skinparam NoteBorderColor #CA8A04
+autonumber
+
+mainframe **sd** book_seat_transaction (Транзакционное бронирование места в GridLounge)
+
+actor "Гость клуба" as Client
+boundary ":BookingScreen\n(React 18 SPA)" as UI
+control ":BookingController\n(Spring Boot REST)" as Controller
+control ":BookingService\n(@Transactional)" as Service
+entity ":BookingTx\n(Entity)" as Tx
+database ":SeatRepository\n(PostgreSQL 15)" as DB
+control ":TelegramBotClient\n(Webhook / Async)" as TgBot
+
+' Gate / Входной синхронный вызов
+[-> UI : clickBookOnline(seatId, slot, useBonus)
+activate UI
+
+UI -> UI : validateSlotInputs()
+activate UI
+deactivate UI
+
+' Синхронный вызов REST API с ограничением времени (duration constraint)
+{start} UI -> Controller : POST /api/v1/bookings (BookingRequestDTO, JWT)
+activate Controller
+
+Controller -> Service : createBooking(userId, requestDTO)
+activate Service
+
+' Пессимистическая блокировка в СУБД
+Service -> DB : findOverlappingForUpdate(seatId, startTime, endTime)\n[SELECT ... FOR UPDATE]
+activate DB
+DB --> Service : emptyList (слот свободен, строка заблокирована)
+deactivate DB
+
+' Создание временного объекта транзакции (object creation message <<create>>)
+Service --> Tx ** : <<create>> new Booking(PENDING, pinCode)
+activate Tx
+
+Service -> Tx : calculatePriceAndApplyBonus(bonusBalance)
+Tx --> Service : finalPrice, pinCode="4821"
+
+Service -> DB : saveAndFlush(bookingEntity)
+activate DB
+DB --> Service : savedBooking (status = PAID)
+deactivate DB
+
+' Асинхронная отправка билета в Telegram (asynchronous message)
+Service ->> TgBot : <<async>> sendTicket(telegramId, "VIP-03", "PIN: 4821")
+activate TgBot
+TgBot -->> Service : <<callback>> ack(messageId)
+deactivate TgBot
+
+' Уничтожение временного контекста блокировки (destruction occurrence)
+Service -> Tx : releaseLockContext()
+destroy Tx
+
+Service --> Controller : BookingResponseDTO(id, status="PAID", pin="4821")
+deactivate Service
+
+{end} Controller --> UI : HTTP 201 Created (BookingResponseDTO)
+deactivate Controller
+
+' Ограничение длительности транзакции (REQ-PERF-002)
+{start} <-> {end} : {<= 500ms (REQ-PERF-002)}
+
+' Ссылка на фрагмент взаимодействия (interaction use / ref)
+ref over UI, Controller, Service, DB
+  **Handle Overbooking Conflict (HTTP 409) & Payment Timeout (15m)**
+  (Альтернативный поток Е1/Е2: откат транзакции Rollback при занятом слоте или отказе шлюза)
+end ref
+
+[<-- UI : renderConfirmationModal(pin="4821")
+deactivate UI
+
+@enduml

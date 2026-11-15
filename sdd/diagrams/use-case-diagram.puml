@@ -1,0 +1,78 @@
+@startuml use-case-diagram
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam nodesep 25
+skinparam ranksep 45
+skinparam ActorBackgroundColor #F8FAFC
+skinparam ActorBorderColor #1E293B
+skinparam UsecaseBackgroundColor #EFF6FF
+skinparam UsecaseBorderColor #2563EB
+skinparam ArrowColor #334155
+
+title Диаграмма вариантов использования (Use Case) системы «GridLounge»
+
+' Выравниваем первичных актёров строго слева в одну колонку
+together {
+  actor "Пользователь\n(User)" as User
+  actor "Гость клуба\n(Client)" as Client
+  actor "Администратор клуба\n(Receptionist)" as Admin
+  actor "Таймер / Планировщик\n(System Scheduler)" as Timer
+}
+
+' Обобщение (наследование) актёров по вертикали слева
+User <|-left- Client
+User <|-right- Admin
+Client -[hidden]down- Admin
+Admin -[hidden]down- Timer
+
+rectangle "Веб-платформа компьютерного клуба «GridLounge»" {
+
+    usecase "UC-01: Аутентификация и\nрегистрация в системе" as UC1
+    usecase "UC-02: Просмотр карты залов\nи выбор места / тарифа" as UC2
+    usecase "UC-03: Бронирование места\nи проведение оплаты" as UC3
+    usecase "UC-05: Отмена бронирования и\nвозврат средств в ЛК" as UC5
+    usecase "UC-06: Подтверждение явки гостя\nи прием оплаты на кассе" as UC6
+    usecase "UC-07: Перевод стола в режим\nтехнического обслуживания (ТО)" as UC7
+    usecase "UC-08: Автоаннулирование броней (15 мин)\nи отправка напоминаний (за 60 мин)" as UC8
+
+    ' Расширяющие и включаемые прецеденты (второй эшелон внутри рамки)
+    usecase "Фильтрация мест по\nигровым зонам (PC/VIP/PS5/VR)" as UC2_Ext
+    usecase "UC-04: Списание бонусных баллов\n(до 100% стоимости)" as UC4
+    usecase "Проверка доступности и\nблокировка слота (SELECT FOR UPDATE)" as UC3_Inc
+    usecase "Начисление кешбэка 5%\nна бонусный счет" as UC6_Inc
+}
+
+' Вторичные актёры строго справа
+together {
+  actor "Платежный шлюз\n(Payment Gateway)" as PaymentGW
+  actor "Сервис уведомлений\n(Telegram Bot API / SMTP)" as NotifyService
+}
+
+' Связи коммуникации слева направо
+User --> UC1
+Client --> UC2
+Client --> UC3
+Client --> UC5
+Admin --> UC6
+Admin --> UC7
+Timer --> UC8
+
+' Связи включения (<<include>>) и расширения (<<extend>>)
+UC2 <.. UC2_Ext : <<extend>>\n[выбран фильтр зоны]
+UC3 <.. UC4 : <<extend>>\n[есть баллы]
+UC3 ..> UC3_Inc : <<include>>
+UC3 ..> UC1 : <<include>>
+UC5 ..> UC1 : <<include>>
+UC6 ..> UC1 : <<include>>
+UC6 ..> UC6_Inc : <<include>>
+
+' Связи с внешними системами справа
+UC3 --> PaymentGW
+UC5 --> PaymentGW
+UC3 --> NotifyService
+UC5 --> NotifyService
+UC8 --> NotifyService
+
+@enduml
