@@ -1,0 +1,79 @@
+@startuml
+hide footbox
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "GOST type B"
+skinparam defaultFontSize 13
+skinparam defaultFontColor #000000
+skinparam guillemet false
+skinparam ArrowColor #000000
+skinparam ArrowThickness 1.2
+
+skinparam sequence {
+  LifeLineBorderColor #000000
+  LifeLineBackgroundColor #FFFFFF
+  ParticipantBackgroundColor #FFFFFF
+  ParticipantBorderColor #000000
+  ParticipantFontColor #000000
+  ActorBackgroundColor #FFFFFF
+  ActorBorderColor #000000
+  ActorFontColor #000000
+  DatabaseBackgroundColor #FFFFFF
+  DatabaseBorderColor #000000
+  DatabaseFontColor #000000
+}
+
+actor "Гость клуба" as Client
+participant "BookingScreen" as UI
+participant "BookingController" as Controller
+participant "BookingService" as Service
+database "<<database>>\nPostgreSQL" as DB
+participant "Telegram-бот" as TgBot
+
+activate Client
+Client -> UI : Нажать «Забронировать»\nclickBookOnline()
+activate UI
+
+UI -> UI : Проверить слот\nvalidateSlotInputs()
+
+UI -> Controller : POST /api/v1/bookings\n(BookingRequestDTO, JWT)
+activate Controller
+
+Controller -> Service : Создать бронь\ncreateBooking()
+activate Service
+
+Service -> DB : Блокировка слота\nSELECT ... FOR UPDATE
+activate DB
+DB -->> Service : Слот свободен
+deactivate DB
+
+Service -> Service : Рассчитать цену и PIN-код\ncalculatePriceAndBonus()
+
+Service -> DB : Сохранить бронь\nsaveAndFlush()
+activate DB
+DB -->> Service : Бронь сохранена (PAID)
+deactivate DB
+
+Service ->> TgBot : Отправить билет с PIN-кодом\nsendTicket()
+activate TgBot
+TgBot -->> Service : Билет доставлен\nack(messageId)
+deactivate TgBot
+
+Service -->> Controller : BookingResponseDTO (PIN)
+deactivate Service
+
+Controller -->> UI : HTTP 201 Created\n(BookingResponseDTO)
+deactivate Controller
+
+UI -->> Client : Отобразить квитанцию и PIN-код
+deactivate UI
+deactivate Client
+
+||25||
+destroy Client
+destroy UI
+destroy Controller
+destroy Service
+destroy DB
+destroy TgBot
+@enduml

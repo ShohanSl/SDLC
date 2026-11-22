@@ -1,0 +1,89 @@
+@startuml
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "GOST type B"
+skinparam defaultFontSize 13
+skinparam defaultFontColor #000000
+skinparam ArrowColor #000000
+skinparam ArrowThickness 1.2
+skinparam roundCorner 18
+
+skinparam activity {
+  BackgroundColor #FFFFFF
+  BorderColor #000000
+  FontColor #000000
+  DiamondBackgroundColor #FFFFFF
+  DiamondBorderColor #000000
+  DiamondFontColor #000000
+  BarColor #000000
+  StartColor #000000
+  EndColor #000000
+}
+
+start
+:Открыть экран бронирования
+и загрузить карту 18 столов;
+
+if () then ([Фильтр по зоне])
+  :Отфильтровать места по зоне
+  (PC / VIP / PS5 / VR);
+else ([Просмотр всей карты])
+  :Просмотреть всю карту и выбрать
+  временной слот / пакет;
+endif
+
+repeat
+  :Выбрать посадочное место
+  на интерактивной карте;
+
+  if () then ([Место занято или ТО])
+    :Вывести подсказку
+    о недоступности стола;
+  else ([Место свободно])
+    :Отобразить характеристики ПК
+    и рассчитать базовый тариф;
+
+    if () then ([Списать бонусы (до 100%)])
+      :Пересчитать сумму к доплате
+      (1 балл = 1.00 BYN);
+    else ([Без списания бонусов])
+    endif
+
+    :Отправить запрос бронирования
+    и заблокировать слот в БД;
+
+    if () then ([Конфликт HTTP 409])
+      :Откатить транзакцию (Rollback)
+      и обновить карту зала;
+    else ([Слот заблокирован])
+      if () then ([Онлайн-оплата (доплата > 0)])
+        :Провести транзакцию через
+        платежный шлюз;
+        if () then ([Ошибка / таймаут 15 мин])
+          :Аннулировать бронь
+          и освободить стол;
+          stop
+        else ([Оплата успешна])
+          :Присвоить статус брони PAID;
+        endif
+      else ([На месте / 100% бонусов])
+        :Присвоить статус PENDING
+        или PAID (при 100% бонусов);
+      endif
+
+      fork
+        :Сгенерировать 4-значный PIN-код
+        и зафиксировать транзакцию;
+      fork again
+        :Отправить билет с PIN-кодом
+        в Telegram-бот и по Email;
+      end fork
+
+      :Отобразить квитанцию и PIN-код
+      в личном кабинете гостя;
+      stop
+    endif
+  endif
+repeat while () is ([Выбрать другой стол]) not ([Выйти из бронирования])
+stop
+@enduml

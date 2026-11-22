@@ -1,0 +1,80 @@
+@startuml
+hide empty description
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "GOST type B"
+skinparam defaultFontSize 13
+skinparam defaultFontColor #000000
+skinparam ArrowColor #000000
+skinparam ArrowThickness 1.2
+skinparam linetype ortho
+skinparam roundCorner 20
+
+skinparam state {
+  BackgroundColor #FFFFFF
+  BorderColor #000000
+  FontColor #000000
+}
+
+skinparam note {
+  BackgroundColor #FFFFFF
+  BorderColor #000000
+  FontColor #000000
+}
+
+state "Свободно" as Idle
+state "Режим ТО" as Maintenance
+state "Ожидает оплаты" as Pending
+state "Оплачено" as Paid
+state "Отменено" as Cancelled
+state "Активная сессия" as Active
+state "Завершено" as Completed
+
+note right of Idle
+  Отрисовка стола зеленым на карте,
+  ожидание выбора слота гостем
+end note
+
+note left of Maintenance
+  is_maintenance = true,
+  блокировка выбора стола на карте
+end note
+
+note left of Pending
+  Блокировка слота в БД (SELECT FOR UPDATE),
+  генерация PIN-кода, ожидание оплаты
+end note
+
+note left of Paid
+  Отправка билета в Telegram и Email,
+  таймер напоминания за 60 мин до старта
+end note
+
+note right of Cancelled
+  Возврат списанных бонусов и средств,
+  освобождение слота на карте залов
+end note
+
+note left of Active
+  Начисление кешбэка 5% на баланс,
+  учет времени игровой сессии
+end note
+
+note left of Completed
+  Фиксация визита в истории броней,
+  подготовка стола к новому слоту
+end note
+
+[*] --> Idle : [Инициализация места в БД]
+Idle -left-> Maintenance : [Выявлена поломка ПК]
+Maintenance -right-> Idle : [Ремонт завершен]
+Idle --> Pending : [Создана бронь на слот]
+Pending --> Paid : [Оплата подтверждена]
+Pending -right-> Cancelled : [Таймаут 15 мин / отмена]
+Paid -right-> Cancelled : [Отмена до начала сессии]
+Paid --> Active : [Явка гостя по PIN-коду]
+Active --> Completed : [Время сессии истекло]
+Cancelled --> Idle : [Освобождение слота]
+Completed --> Idle : [Сброс для нового слота]
+Completed --> [*]
+@enduml

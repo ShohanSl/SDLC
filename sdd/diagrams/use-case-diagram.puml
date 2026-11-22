@@ -1,0 +1,75 @@
+@startuml
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "GOST type B"
+skinparam defaultFontSize 13
+skinparam defaultFontColor #000000
+skinparam guillemet false
+skinparam ArrowColor #000000
+skinparam ArrowThickness 1.2
+skinparam linetype polyline
+skinparam nodesep 35
+skinparam ranksep 50
+
+skinparam actor {
+  BackgroundColor #FFFFFF
+  BorderColor #000000
+  FontColor #000000
+}
+skinparam usecase {
+  BackgroundColor #FFFFFF
+  BorderColor #000000
+  FontColor #000000
+}
+skinparam node {
+  BackgroundColor #FFFFFF
+  BorderColor #000000
+  FontColor #000000
+}
+
+actor "Администратор\nклуба" as Admin
+actor "Пользователь" as User
+actor "Гость клуба" as Client
+actor "Таймер /\nПланировщик" as Timer
+
+usecase "Аутентификация\nи регистрация" as UC_Auth
+usecase "Перевод стола\nв режим ТО" as UC_TO
+usecase "Подтверждение явки\nи прием оплаты" as UC_CheckIn
+usecase "Начисление кешбэка 5%\nна бонусный счет" as UC_Cashback
+usecase "Просмотр карты залов\nи выбор места" as UC_Map
+usecase "Фильтрация мест\nпо игровым зонам" as UC_Filter
+usecase "Бронирование места\nи проведение оплаты" as UC_Book
+usecase "Списание бонусных\nбаллов (до 100%)" as UC_Bonus
+usecase "Проверка доступности\nи блокировка слота БД" as UC_Lock
+usecase "Отмена бронирования\nи возврат средств" as UC_Cancel
+usecase "Автоаннулирование броней\nи отправка напоминаний" as UC_Auto
+
+node "Платежный\nшлюз" as PayGW <<external>>
+node "Сервис уведомлений\n(Telegram / SMTP)" as Notify <<external>>
+
+Admin --|> User
+Client --|> User
+
+User -left-> UC_Auth
+
+Admin -left-> UC_TO
+Admin -right-> UC_CheckIn
+UC_CheckIn ..> UC_Cashback : <<include>>
+
+Client -down-> UC_Map
+UC_Filter .right.> UC_Map : <<extend>>
+
+Client -right-> UC_Book
+UC_Bonus .down.> UC_Book : <<extend>>
+UC_Book .right.> UC_Lock : <<include>>
+
+Client -right-> UC_Cancel
+
+Timer -left-> UC_Auto
+
+UC_Book --> PayGW
+UC_Cancel --> PayGW
+UC_Book --> Notify
+UC_Cancel --> Notify
+UC_Auto --> Notify
+@enduml
