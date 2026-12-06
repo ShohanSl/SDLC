@@ -2,7 +2,7 @@
 
 Для веб-приложения дистанционного бронирования компьютерного клуба «GridLounge»
 
-Версия 1.1  
+Версия 1.2  
 Подготовил: Шохан Вячеслав Константинович  
 БГУИР, Факультет компьютерных систем и сетей, Кафедра ЭВМ  
 2026 г.
@@ -19,14 +19,15 @@
   * [2.2 Выбранные точки зрения](#22-selected-viewpoints)
 * [3. Проектные представления (Design Views)](#3-design-views)
   * [3.1 Контекстное представление и модель вариантов использования (Use Case)](#31-context-use-case)
-  * [3.2 Композиция системы](#32-composition)
+  * [3.2 Композиция системы (Диаграмма компонентов UML)](#32-composition)
   * [3.3 Информационная модель (Схема БД)](#33-information)
   * [3.4 Алгоритмическое представление (Диаграмма активности UML)](#34-algorithm-activity)
   * [3.5 Динамика состояний (Диаграмма состояний UML)](#35-state-dynamics)
   * [3.6 Представление взаимодействия (Диаграмма последовательности UML)](#36-interaction-sequence)
   * [3.7 Модель параллелизма и синхронизации](#37-concurrency)
   * [3.8 Интерфейсы взаимодействия (REST API)](#38-interface)
-  * [3.9 Модель развёртывания](#39-deployment)
+  * [3.9 Модель развёртывания (Диаграмма развёртывания UML)](#39-deployment)
+  * [3.10 Логическое представление (Диаграмма классов UML)](#310-logical-class)
 * [4. Решения (Decisions)](#4-decisions)
 * [5. Приложения](#5-appendixes)
 
@@ -36,6 +37,7 @@
 |------|------|--------------------|---------|
 | Шохан Вячеслав Константинович | 05.11.2026 | Первоначальная разработка технической архитектуры SDD на основе SRS v0.2 | 1.0 |
 | Шохан Вячеслав Константинович | 15.11.2026 | Внесение UML-диаграмм динамического поведения (Use Case, Activity, State Machine, Sequence), глоссария и спецификаций потоков событий | 1.1 |
+| Шохан Вячеслав Константинович | 07.12.2026 | Внесение статических UML-диаграмм (Class, Component, Deployment), уточнение логического представления (VIEW-LOG-001) и связей проявления (<<manifest>>) | 1.2 |
 
 ---
 
@@ -64,11 +66,12 @@
 1. [Спецификация требований к ПО (SRS) «GridLounge», версия 0.2](../srs/srs.md) — нормативный документ.
 2. [Глоссарий проекта «GridLounge» (`docs/glossary.md`)](../docs/glossary.md) — нормативный справочник терминов.
 3. [Спецификация вариантов использования и потоков событий (`docs/use-cases.md`)](../docs/use-cases.md) — нормативный документ динамической модели.
-4. IEEE Std 1016-2009: IEEE Standard for Information Technology — Systems Design — Software Design Descriptions.
-5. OMG Unified Modeling Language (OMG UML), Version 2.5.1.
+4. [ADR-0006: Статическая архитектура, декомпозиция компонентов и развёртывание](../adr/0006-uml-static-structure-and-deployment.md) — нормативное решение статической модели.
+5. IEEE Std 1016-2009: IEEE Standard for Information Technology — Systems Design — Software Design Descriptions.
+6. OMG Unified Modeling Language (OMG UML), Version 2.5.1.
 
 ### 1.5 Обзор документа {#15-document-overview}
-Раздел 2 формулирует задачи стейкхолдеров и обосновывает выбранные архитектурные точки зрения (Viewpoints), включая статические и динамические ракурсы UML. Раздел 3 содержит детальные проектные представления (Design Views) с разработанными UML-диаграммами прецедентов, активности, состояний и последовательности. Раздел 4 описывает ключевые архитектурные решения (ADR 0001–0005), раздел 5 содержит ссылки на вспомогательные спецификации.
+Раздел 2 формулирует задачи стейкхолдеров и обосновывает выбранные архитектурные точки зрения (Viewpoints), включая статические и динамические ракурсы UML. Раздел 3 содержит детальные проектные представления (Design Views) с разработанными UML-диаграммами прецедентов, компонентов, активности, состояний, последовательности, развёртывания и классов. Раздел 4 описывает ключевые архитектурные решения (`ADR 0001–0006`), раздел 5 содержит ссылки на вспомогательные спецификации и реализацию приложения.
 
 ---
 
@@ -83,14 +86,15 @@
 ### 2.2 Выбранные точки зрения {#22-selected-viewpoints}
 Для полного описания статики и динамики системы выбраны следующие точки зрения в соответствии с шаблоном IEEE 1016:
 - **2.2.1 Контекст (Context Viewpoint):** определяет внешние границы системы, актёров окружения и предоставляемые сервисы с помощью **диаграммы вариантов использования UML (Use Case Diagram)**.
-- **2.2.2 Композиция (Composition Viewpoint):** определяет многослойную структуру модулей Frontend (React 18) и Backend (Spring Boot 3).
+- **2.2.2 Композиция (Composition Viewpoint):** определяет модульную организацию подсистем `Frontend` (React 18 SPA) и `Backend` (Spring Boot 3), их внутренние части, порты и контракты интерфейсов с помощью **диаграммы компонентов UML (Component Diagram)**.
+- **2.2.3 Логическое представление (Logical Viewpoint):** фиксирует объектно-ориентированную структуру классов, интерфейсов, перечислений, атрибутов, операций и связей (ассоциация, композиция, реализация, зависимость `<<use>>`) с помощью **диаграммы классов UML (Class Diagram)**.
 - **2.2.7 Информация (Information Viewpoint):** моделирует реляционную схему данных в СУБД PostgreSQL 15.
 - **2.2.8 Интерфейс (Interface Viewpoint):** фиксирует контракты REST API между клиентом и сервером.
 - **2.2.9 Взаимодействие (Interaction Viewpoint):** иллюстрирует упорядоченный во времени обмен сообщениями между объектами в рантайме с помощью **диаграммы последовательности UML (Sequence Diagram)**.
 - **2.2.10 Алгоритм (Algorithm Viewpoint):** детализирует пошаговую логику, ветвления и параллельные участки бизнес-процесса с помощью **диаграммы активности UML (Activity Diagram)**.
 - **2.2.11 Динамика состояний (State Dynamics Viewpoint):** описывает жизненный цикл сущностей посадочного места и бронирования под воздействием событий с помощью **диаграммы состояний UML (State Machine Diagram)**.
 - **2.2.12 Параллелизм (Concurrency Viewpoint):** специфицирует механизм пессимистических блокировок БД (`SELECT ... FOR UPDATE`) и асинхронную доставку уведомлений.
-- **2.2.14 Развёртывание (Deployment Viewpoint):** описывает топологию Docker-контейнеров.
+- **2.2.14 Развёртывание (Deployment Viewpoint):** описывает топологию узлов, Docker-контейнеров (`nginx-proxy`, `gridlounge-backend`, `postgres-db`), физические артефакты и связи проявления `<<manifest>>` с помощью **диаграммы развёртывания UML (Deployment Diagram)**.
 
 ---
 
@@ -118,18 +122,22 @@
 
 ---
 
-### 3.2 Композиция системы {#32-composition}
+### 3.2 Композиция системы (Диаграмма компонентов UML) {#32-composition}
 - **ID:** VIEW-COMP-001
-- **Title:** Многослойная компонентная структура приложения
+- **Title:** Модульная компонентная структура и интерфейсы подсистем «GridLounge»
 - **Viewpoint:** Composition Viewpoint (Композиция)
-- **Реализуемые требования:** REQ-FUNC-001, REQ-FUNC-002, REQ-FUNC-009
-- **Representation:** Система подразделяется на три логических уровня:
-  1. *Клиентский уровень (Frontend):* React 18 SPA (`BookingScreen`, `ProfileScreen`, `AdminScreen`), взаимодействующий с сервером через REST API (Axios) и использующий нативную векторную графику SVG для отрисовки карты 18 столов.
-  2. *Серверный уровень (Backend):* Монолитное приложение на Java 21 / Spring Boot 3, организованное по принципам Clean Architecture:
-    - `Controller Layer` (`AuthController`, `SeatController`, `BookingController`, `AdminController`, `TelegramWebhookController`);
-    - `Service Layer` (`BookingService`, `LoyaltyService`, `PaymentGatewayClient`, `NotificationService`, `BookingCleanupScheduler`);
-    - `Repository Layer` (`UserRepository`, `SeatRepository`, `BookingRepository`, `BonusTransactionRepository` на базе Spring Data JPA).
-  3. *Уровень хранения и внешних интеграций:* СУБД PostgreSQL 15, внешний шлюз эквайринга, сервер SMTP и внешний сервис Telegram Bot API.
+- **Реализуемые требования:** REQ-FUNC-001 – REQ-FUNC-010
+- **Representation:**
+
+![Диаграмма компонентов GridLounge](diagrams/component-diagram.png)
+
+*Рисунок 3.2а — Диаграмма компонентов (`Component Diagram`) веб-платформы «GridLounge». [Исходный код PlantUML](diagrams/component-diagram.puml).*
+
+- **Описание представления:**
+  Система организована в виде двух структурированных подсистем (`<<subsystem>>`) с инкапсулированной внутренней структурой (`internal structure`), взаимодействующих с хранилищем данных и внешними сервисами:
+  1. *Подсистема клиентской части (`<<subsystem>> Frontend : React 18 SPA`):* содержит внутренние компоненты-роли `:AuthUI`, `:BookingScreen`, `:ProfileScreen`, `:AdminScreen`, связанные сборочными соединителями «шар-гнездо» (`ball-and-socket`) с единым транспортным модулем `:ApiClient (Axios)`, который добавляет JWT-токен и заголовок `X-Correlation-ID`. На внешней границе вынесены порты UI-интерфейсов (`UserAuthUI`, `SeatBookingUI`, `ClientProfileUI`, `ClubAdminUI`) и требуемые интерфейсы (`IAuthAPI`, `ISeatMapAPI`, `IBookingAPI`, `IAdminAPI`).
+  2. *Подсистема серверной части (`<<subsystem>> Backend : Java 21 / Spring Boot 3`):* объединяет части `:SecurityAuthComponent`, `:BookingMapComponent`, `:AdminLoyaltyComponent`, `:NotificationIntegrationComponent` и `:PersistenceJPAComponent`, соединённые через сборочные интерфейсы `ILoyaltyOps`, `INotify` и `IRepositories (JPA)`.
+  3. *Хранилище и внешние модули:* компонент СУБД `PostgreSQL 15` (`<<database>>`, интерфейс `IStorageSQL (JDBC)`) и внешние шлюзы (`<<external>>`): `Payment Gateway` (`IPaymentGateway`), `Telegram Bot API` (`ITelegramBotAPI`) и `SMTP Server` (`ISmtpMailer`). Обоснование портовой изоляции зафиксировано в `ADR-0006`.
 
 ---
 
@@ -240,12 +248,44 @@
 
 ---
 
-### 3.9 Модель развёртывания {#39-deployment}
+### 3.9 Модель развёртывания (Диаграмма развёртывания UML) {#39-deployment}
 - **ID:** VIEW-DEP-001
-- **Title:** Контейнерная топология Docker Compose
+- **Title:** Физическая инфраструктура, контейнерная топология Docker Compose и проявление артефактов
 - **Viewpoint:** Deployment Viewpoint (Развёртывание)
-- **Реализуемые требования:** REQ-PERF-001, REQ-AVAIL-001, REQ-SEC-001
-- **Representation:** Система поставляется в виде изолированных контейнеров Docker Compose (`nginx-proxy` с терминацией TLS 1.3 и статикой React SPA, `gridlounge-backend` на базе JRE 21 и `postgres-db` PostgreSQL 15), объединенных внутренней сетью `gridlounge-net`.
+- **Реализуемые требования:** REQ-PERF-001, REQ-AVAIL-001, REQ-SEC-001, REQ-REL-001
+- **Representation:**
+
+![Диаграмма развёртывания GridLounge](diagrams/deployment-diagram.png)
+
+*Рисунок 3.5 — Диаграмма развёртывания (`Deployment Diagram`) системы «GridLounge». [Исходный код PlantUML](diagrams/deployment-diagram.puml).*
+
+- **Описание представления:**
+  1. *Узел «Клиентское устройство» (`<<device>>`):* среда выполнения `Веб-браузер` (`<<executionEnvironment>>`), исполняющая клиентский бандл `<<artifact>> gridlounge-ui.bundle.js` (связан с логическим компонентом `Frontend SPA` отношением `<<manifest>>`).
+  2. *Узел «Облачный сервер приложений (Cloud VPS)» (`<<device>>`):* оркестрирует три изолированных Docker-контейнера в виртуальной сети `gridlounge-net` (`docker-compose.yml`):
+     - `Docker: nginx-proxy` — терминация `TLS 1.3`, каталог `<<folder>> static` (`gridlounge-ui/`), файлы `nginx.conf` и `ssl-cert.pem`;
+     - `Docker: gridlounge-backend` (`JRE 21 / Spring Boot 3`) — исполняемый архив `<<artifact>> gridlounge-backend-1.0.jar`, содержащий конфигурацию `<<file>> application.yml` и библиотеки `<<folder>> BOOT-INF/lib` (`security-jwt.jar`, `booking-core.jar`, `notification-client.jar`), связанные стрелками `<<manifest>>` с компонентами `SecurityAuthComponent`, `BookingMapComponent` и `NotificationIntegrationComponent`;
+     - `Docker: postgres-db` (`PostgreSQL 15`) — постоянный том `<<artifact>> gridlounge_db` со схемой таблиц.
+  3. *Внешние узлы (`<<external>>`):* `Платёжный шлюз` (`HTTPS / TLS 1.3`), `Сервер Telegram Bot API` (`HTTPS / Webhook`) и `Внешний SMTP-сервер` (`SMTPS 465/587`), взаимодействующие исключительно с контейнером `gridlounge-backend`.
+
+---
+
+### 3.10 Логическое представление (Диаграмма классов UML) {#310-logical-class}
+- **ID:** VIEW-LOG-001
+- **Title:** Статическая объектно-ориентированная структура классов и интерфейсов «GridLounge»
+- **Viewpoint:** Logical Viewpoint (Логическое представление)
+- **Реализуемые требования:** REQ-FUNC-001 – REQ-FUNC-010
+- **Representation:**
+
+![Диаграмма классов GridLounge](diagrams/class-diagram.png)
+
+*Рисунок 3.6 — Диаграмма классов (`Class Diagram`) серверной части «GridLounge». [Исходный код PlantUML](diagrams/class-diagram.puml).*
+
+- **Описание представления:**
+  Диаграмма классов формализует внутреннюю структуру серверного приложения Spring Boot 3 с распределением по пакетам Clean Architecture и перечислениям:
+  1. *`Controller Layer`:* `AuthController`, `SeatController`, `BookingController`, `AdminController`, `TelegramWebhookController` — обрабатывают HTTP-запросы, передают DTO и обращаются к сервисам по связям зависимости `<<use>>`.
+  2. *`Service Layer`:* `AuthService`, `SeatService`, `BookingService`, `LoyaltyService`, `PaymentGatewayClient`, `BookingCleanupScheduler`, а также интерфейс `<<interface>> NotificationSender` с полиморфными реализациями `TelegramNotificationService` и `EmailSmtpService` (связь реализации интерфейса с переопределяемыми операциями `/sendTicket`, `/sendReminder`).
+  3. *`Repository Layer`:* интерфейсы `UserRepository`, `SeatRepository`, `BookingRepository` (с блокирующим методом `findOverlappingForUpdate`) и `BonusTransactionRepository`.
+  4. *`Domain / Entity Layer` и `Enumerations`:* сущности `User`, `Seat`, `Booking`, `BonusTransaction` (с конструкторами `<<create>>`, модификаторами видимости `+ / -`, предикатами `{query}`) и перечисления `UserRole`, `ZoneType`, `TariffType`, `PaymentType`, `BookingStatus`, `TransactionType`. Связи `User — Booking` (`1 – 0..*`, роль `- user`) и `Seat — Booking` (`1 – 0..*`, роль `- seat`) оформлены как ассоциации, а связи `User` и `Booking` к `BonusTransaction` (`1 – 0..*`) — как композиция. Подробное обоснование приведено в `ADR-0006`.
 
 ---
 
@@ -256,10 +296,11 @@
 - **[ADR-0003](../adr/0003-react-svg-map.md):** Реализация интерактивной карты залов на нативных React SVG-компонентах.
 - **[ADR-0004](../adr/0004-add-junior-and-telegram-bot.md):** Включение интеграции с Telegram-ботом и привлечение Junior-разработчика.
 - **[ADR-0005](../adr/0005-uml-dynamic-behavior-modeling.md):** Выбор механизмов построения UML-модели динамического поведения, организация связей прецедентов и асинхронного взаимодействия компонентов.
+- **[ADR-0006](../adr/0006-uml-static-structure-and-deployment.md):** Выбор механизмов построения статической архитектуры (Clean Architecture, инверсия зависимостей `NotificationSender`, композиция vs ассоциация), портовой декомпозиции подсистем и контейнерного развёртывания Docker Compose.
 
 ---
 
 ## 5. Приложения {#5-appendixes}
 1. **Глоссарий проекта:** [`docs/glossary.md`](../docs/glossary.md) — таблица определений доменных сущностей и технических терминов.
 2. **Спецификация прецедентов и потоков событий:** [`docs/use-cases.md`](../docs/use-cases.md) — описание ролей актёров, потоков событий `UC-01` – `UC-08` и дополнительных нефункциональных спецификаций.
-3. **Исходные коды диаграмм UML (PlantUML):** каталог [`sdd/diagrams/`](diagrams/).
+3. **Исходные коды и рендеры диаграмм UML:** каталог [`sdd/diagrams/`](diagrams/) (динамические и статические диаграммы: `use-case`, `activity`, `state-machine`, `sequence`, `class`, `component`, `deployment`).
