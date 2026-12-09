@@ -11,109 +11,132 @@ skinparam class {
 }
 
 package "Controller Layer" {
+  class AuthController {
+    - authService : AuthService
+    + <<create>> AuthController(authService : AuthService)
+    + login(req : LoginRequestDTO) : JwtDTO
+    + register(req : RegisterDTO) : JwtDTO
+    + me(auth : Authentication) : UserDTO
+  }
   class SeatController {
     - seatService : SeatService
-    + getSeatsMap(date, zone) : List<SeatDTO>
+    + getSeatsMap(start, end, zone) : List<SeatDTO>
+  }
+  class BookingController {
+    - bookingService : BookingService
+    + createBooking(auth, req) : BookingResponseDTO
+    + getMyBookings(auth) : List<BookingDTO>
+    + cancelBooking(id : Long, auth) : BookingDTO
   }
   class AdminController {
     - bookingService : BookingService
     - seatService : SeatService
-    + confirmCash(id : Long) : ResponseEntity
-    + checkInGuest(id : Long, pin) : BookingDTO
-    + setMaintenance(seatId, flag) : SeatDTO
-  }
-  class BookingController {
-    - bookingService : BookingService
-    + createBooking(dto : BookingRequestDTO)
-    + getMyBookings() : List<BookingDTO>
-    + cancelBooking(id : Long) : BookingDTO
+    + getAllBookings() : List<BookingDTO>
+    + confirmCashPayment(id : Long) : BookingDTO
+    + checkInGuest(id : Long, req) : BookingDTO
+    + toggleSeatMaintenance(id, req) : SeatDTO
   }
   class TelegramWebhookController {
-    - tgService : TelegramNotificationService
-    + onUpdate(update : TgUpdateDTO) : void
-  }
-  class AuthController {
-    - authService : AuthService
-    + <<create>> AuthController(authService)
-    + login(dto : LoginRequestDTO) : JwtDTO
-    + register(dto : RegisterDTO) : UserDTO
+    - telegramService : TelegramNotificationService
+    + handleWebhook(update : TgUpdateDTO) : Map
   }
 }
 
 package "Service Layer" {
-  class SeatService {
-    - seatRepository : SeatRepository
-    + getMapStatus(date : LocalDate) : List<SeatDTO>
-    + toggleMaintenance(seatId, flag) : SeatDTO
-  }
-  class BookingService {
-    - bookingRepository : BookingRepository
-    - seatRepository : SeatRepository
-    - loyaltyService : LoyaltyService
-    - paymentClient : PaymentGatewayClient
-    - notificationSenders : List<NotificationSender>
-    + createBooking(dto : BookingRequestDTO) : BookingResponseDTO
-    + cancelBooking(bookingId : Long, userId : Long) : void
-    + confirmCashPayment(id : Long) : BookingDTO
-    + checkInGuest(id : Long, pin : String) : BookingDTO
-  }
-  class PaymentGatewayClient {
-    - apiUrl : String
-    + charge(amt, token) : boolean
-    + refund(bookingId) : boolean
-  }
-  class BookingCleanupScheduler {
-    - bookingRepository : BookingRepository
-    - notificationSenders : List<NotificationSender>
-    + cancelExpiredPending() : void
-    + sendUpcomingReminders() : void
-  }
-  class LoyaltyService {
-    - userRepository : UserRepository
-    - txRepository : BonusTransactionRepository
-    - cashbackRate : BigDecimal
-    + withdrawBonus(user, amount) : BigDecimal
-    + accrueCashback(booking : Booking) : void
-    + refundBonuses(booking : Booking) : void
-  }
-  interface NotificationSender <<interface>> {
-    + sendTicket(booking : Booking) : void
-    + sendReminder(booking : Booking) : void
-  }
-  class EmailSmtpService {
-    + /sendTicket(b)
-    + /sendReminder(b)
-  }
-  class TelegramNotificationService {
-    + /sendTicket(booking : Booking)
-    + /sendReminder(booking : Booking)
-  }
   class AuthService {
     - userRepository : UserRepository
     - jwtProvider : JwtTokenProvider
     - encoder : PasswordEncoder
     + authenticate(email, pwd) : JwtDTO
-    + registerUser(dto : RegisterDTO) : UserDTO
+    + registerUser(dto : RegisterDTO) : JwtDTO
+    + getProfile(email : String) : UserDTO
+  }
+  class SeatService {
+    - seatRepository : SeatRepository
+    - bookingRepository : BookingRepository
+    + getMapStatus(start, end, zone) : List<SeatDTO>
+    + toggleMaintenance(seatId, flag) : SeatDTO
+  }
+  class BookingService {
+    - bookingRepository : BookingRepository
+    - seatRepository : SeatRepository
+    - userRepository : UserRepository
+    - loyaltyService : LoyaltyService
+    - paymentGatewayClient : PaymentGatewayClient
+    - notificationSenders : List<NotificationSender>
+    + createBooking(email, req) : BookingResponseDTO
+    + cancelBooking(id, actorEmail, isAdmin) : BookingDTO
+    + confirmCashPayment(id : Long) : BookingDTO
+    + checkInGuest(id : Long, pin : String) : BookingDTO
+  }
+  class LoyaltyService {
+    - userRepository : UserRepository
+    - txRepository : BonusTransactionRepository
+    - cashbackRate : BigDecimal
+    + withdrawBonus(user, booking, maxPrice) : BigDecimal
+    + accrueCashback(booking : Booking) : void
+    + refundBonuses(booking : Booking) : void
+  }
+  class PaymentGatewayClient {
+    - gatewayUrl : String
+    + charge(amount : BigDecimal, ref : String) : boolean
+    + refund(bookingId : Long, amount) : boolean
+  }
+  class BookingCleanupScheduler {
+    - bookingRepository : BookingRepository
+    - loyaltyService : LoyaltyService
+    - notificationSenders : List<NotificationSender>
+    + cancelExpiredUnpaidBookings() : void
+    + sendUpcomingReminders() : void
+    + completeFinishedBookings() : void
+  }
+  interface NotificationSender <<interface>> {
+    + sendTicket(booking : Booking) : void
+    + sendReminder(booking : Booking) : void
+  }
+  class TelegramNotificationService {
+    + /sendTicket(booking : Booking) : void
+    + /sendReminder(booking : Booking) : void
+    + bindUserChat(email, chatId) : void
+  }
+  class EmailSmtpService {
+    + /sendTicket(booking : Booking) : void
+    + /sendReminder(booking : Booking) : void
   }
 }
 
 package "Repository Layer" {
+  interface UserRepository <<interface>> {
+    + findByEmail(email : String) : Optional<User>
+    + existsByEmail(email : String) : boolean
+  }
   interface SeatRepository <<interface>> {
     + findAllByZone(zone : ZoneType) : List<Seat>
+    + findAllByOrderByIdAsc() : List<Seat>
   }
   interface BookingRepository <<interface>> {
-    + findOverlappingForUpdate(seatId, start, end) : List<Booking>
-    + findExpiredPending(cutoff : LocalDateTime) : List<Booking>
+    + findOverlappingForUpdate(seatId, start, end)
+    + findOccupiedInInterval(start, end) : List<Booking>
   }
   interface BonusTransactionRepository <<interface>> {
     + findAllByUserId(userId : Long) : List<BonusTransaction>
   }
-  interface UserRepository <<interface>> {
-    + findByEmail(email : String) : Optional<User>
-  }
 }
 
 package "Domain / Entity Layer" {
+  class User <<entity>> {
+    - id : Long
+    - email : String
+    - passwordHash : String
+    - fullName : String
+    - role : UserRole
+    - bonusBalance : BigDecimal = 0.00
+    - telegramChatId : Long
+    + <<create>> User(email, hash, fullName, role)
+    + canAffordBonus(amount : BigDecimal) : boolean
+    + updateBonusBalance(delta : BigDecimal) : void
+    + bindTelegram(chatId : Long) : void
+  }
   class Seat <<entity>> {
     - id : Long
     - seatNumber : String
@@ -153,22 +176,13 @@ package "Domain / Entity Layer" {
     + isAccrual() : boolean {query}
     + isRefund() : boolean {query}
   }
-  class User <<entity>> {
-    - id : Long
-    - email : String
-    - passwordHash : String
-    - fullName : String
-    - role : UserRole
-    - bonusBalance : BigDecimal = 0.00
-    - telegramChatId : Long
-    + <<create>> User(email, hash, fullName, role)
-    + canAffordBonus(amount : BigDecimal) : boolean
-    + updateBonusBalance(delta : BigDecimal) : void
-    + bindTelegram(chatId : Long) : void
-  }
 }
 
 package "Enumerations" {
+  enum UserRole {
+    ROLE_CLIENT
+    ROLE_ADMIN
+  }
   enum ZoneType {
     STANDART
     VIP
@@ -197,49 +211,41 @@ package "Enumerations" {
     WITHDRAWAL
     REFUND
   }
-  enum UserRole {
-    ROLE_CLIENT
-    ROLE_ADMIN
-  }
 }
 
-SeatController ..> SeatService : <<use>>
-AdminController ..> SeatService : <<use>>
-AdminController ..> BookingService : <<use>>
-BookingController ..> BookingService : <<use>>
-TelegramWebhookController ..> TelegramNotificationService : <<use>>
 AuthController ..> AuthService : <<use>>
+SeatController ..> SeatService : <<use>>
+BookingController ..> BookingService : <<use>>
+AdminController ..> BookingService : <<use>>
+AdminController ..> SeatService : <<use>>
+TelegramWebhookController ..> TelegramNotificationService : <<use>>
 
-BookingService ..> PaymentGatewayClient : <<use>>
 BookingService ..> LoyaltyService : <<use>>
+BookingService ..> PaymentGatewayClient : <<use>>
 BookingService ..> NotificationSender : <<use>>
+BookingCleanupScheduler ..> LoyaltyService : <<use>>
 BookingCleanupScheduler ..> NotificationSender : <<use>>
 
-EmailSmtpService ..|> NotificationSender
 TelegramNotificationService ..|> NotificationSender
+EmailSmtpService ..|> NotificationSender
 
+AuthService ..> UserRepository : <<use>>
 SeatService ..> SeatRepository : <<use>>
+SeatService ..> BookingRepository : <<use>>
 BookingService ..> SeatRepository : <<use>>
 BookingService ..> BookingRepository : <<use>>
-BookingCleanupScheduler ..> BookingRepository : <<use>>
-LoyaltyService ..> BonusTransactionRepository : <<use>>
+BookingService ..> UserRepository : <<use>>
 LoyaltyService ..> UserRepository : <<use>>
-AuthService ..> UserRepository : <<use>>
+LoyaltyService ..> BonusTransactionRepository : <<use>>
+BookingCleanupScheduler ..> BookingRepository : <<use>>
 
-SeatRepository ..> Seat : <<use>>
-BookingRepository ..> Booking : <<use>>
-BonusTransactionRepository ..> BonusTransaction : <<use>>
-UserRepository ..> User : <<use>>
+UserRepository ..> User
+SeatRepository ..> Seat
+BookingRepository ..> Booking
+BonusTransactionRepository ..> BonusTransaction
 
-Seat "1" -- "0..*" Booking : - seat
 User "1" -- "0..*" Booking : - user
+Seat "1" -- "0..*" Booking : - seat
 Booking "1" *-- "0..*" BonusTransaction
 User "1" *-- "0..*" BonusTransaction
-
-Seat ..> ZoneType : <<use>>
-Booking ..> TariffType : <<use>>
-Booking ..> PaymentType : <<use>>
-Booking ..> BookingStatus : <<use>>
-BonusTransaction ..> TransactionType : <<use>>
-User ..> UserRole : <<use>>
 @enduml
