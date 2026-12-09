@@ -47,11 +47,11 @@ component "Backend : Java 21 / Spring Boot 3" <<subsystem>> {
   IAdminAPI -- AdminComp
 
   BookComp -( AdminComp : ILoyaltyOps
+  SecComp -( JpaComp : IUserRepo
+  BookComp -( JpaComp : IBookingRepo
   BookComp -( NotifyComp : INotify
-  AdminComp -- NotifyComp
-  SecComp -- JpaComp
-  BookComp -- JpaComp
-  AdminComp -( JpaComp : IRepositories
+  AdminComp -( NotifyComp : IReminderNotify
+  AdminComp ..> JpaComp : IRepositories
 }
 
 database "PostgreSQL 15" <<database>> as DB
